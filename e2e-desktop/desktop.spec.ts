@@ -23,31 +23,31 @@ test('avvio, sicurezza e persistenza tra riavvii', async () => {
   const data = mkdtempSync(join(tmpdir(), 'mlos-data-'));
   let app = await launch(data);
   let win = await app.firstWindow();
-  await expect(win.getByText('POCUS', { exact: true })).toBeVisible();
+  await expect(win.getByText('Il tuo percorso 2026–2031')).toBeVisible();
   expect(await win.evaluate(() => !!window.mlosDesktop?.isDesktop)).toBe(true);
   expect(await win.evaluate(() => 'serviceWorker' in navigator && navigator.serviceWorker.controller)).toBeFalsy();
   expect(await win.evaluate(() => fetch('app://medlearn/index.html').then((r) => r.headers.get('content-security-policy')))).toContain("default-src 'self'");
   await expect(win.evaluate(() => window.mlosDesktop!.backupWrite('../fuori.json', 'x'))).rejects.toThrow();
 
-  await win.goto('app://medlearn/index.html#/curriculum/seed%3Acardio.ecg');
+  await win.goto('app://medlearn/index.html#/curriculum/seed%3AA');
   await win.getByPlaceholder(/Nuovo obiettivo/).fill('Obiettivo desktop');
   await win.getByPlaceholder(/Nuovo obiettivo/).press('Enter');
-  await expect(win.getByLabel('Obiettivo').first()).toHaveValue('Obiettivo desktop');
+  await expect(win.getByLabel('Obiettivo', { exact: true }).first()).toHaveValue('Obiettivo desktop');
   await closeLikeUser(app);
   expect(existsSync(join(data, 'IndexedDB'))).toBe(true);
   expect(JSON.parse(readFileSync(join(data, 'desktop-config.json'), 'utf8')).window.width).toBeGreaterThan(0);
 
   app = await launch(data);
   win = await app.firstWindow();
-  await win.goto('app://medlearn/index.html#/curriculum/seed%3Acardio.ecg');
-  await expect(win.getByLabel('Obiettivo').first()).toHaveValue('Obiettivo desktop');
+  await win.goto('app://medlearn/index.html#/curriculum/seed%3AA');
+  await expect(win.getByLabel('Obiettivo', { exact: true }).first()).toHaveValue('Obiettivo desktop');
   await app.close();
 });
 
 test('link esterni aperti nel browser di sistema, nessuna navigazione fuori', async () => {
   const app = await launch(mkdtempSync(join(tmpdir(), 'mlos-data-')));
   const win = await app.firstWindow();
-  await expect(win.getByText('POCUS', { exact: true })).toBeVisible();
+  await expect(win.getByText('Il tuo percorso 2026–2031')).toBeVisible();
   await app.evaluate(({ shell }) => {
     (globalThis as { opened?: string[] }).opened = [];
     shell.openExternal = async (u: string) => void (globalThis as { opened?: string[] }).opened!.push(u);
@@ -73,10 +73,10 @@ test('backup automatico su cartella, anche alla chiusura', async () => {
   await win.getByRole('button', { name: 'Esegui ora' }).click();
   await expect.poll(() => readdirSync(folder).filter((f) => f.endsWith('.json')).length).toBe(1);
 
-  await win.goto('app://medlearn/index.html#/curriculum/seed%3Anefro.aki');
+  await win.goto('app://medlearn/index.html#/curriculum/seed%3AE');
   await win.getByPlaceholder(/Nuovo obiettivo/).fill('Scritto alla chiusura');
   await win.getByPlaceholder(/Nuovo obiettivo/).press('Enter');
-  await expect(win.getByLabel('Obiettivo').first()).toHaveValue('Scritto alla chiusura');
+  await expect(win.getByLabel('Obiettivo', { exact: true }).first()).toHaveValue('Scritto alla chiusura');
   await closeLikeUser(app);
   const [file] = readdirSync(folder).filter((f) => f.endsWith('.json'));
   expect(file).toMatch(/^medical-learning-os_auto_\d{4}-\d{2}-\d{2}\.json$/);

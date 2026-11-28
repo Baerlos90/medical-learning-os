@@ -12,7 +12,7 @@ beforeEach(resetDb);
 
 async function populate() {
   await ensureSeeded();
-  const n = seedId('cardio.ecg');
+  const n = seedId('A.farmacologia');
   await repo.updateNode(n, { description: 'Note personali', status: 'reviewed' });
   await repo.addObjective(n, 'Riconoscere i ritmi principali');
   await repo.addAssessment(n, { type: 'free_recall', prompt: 'Domanda', answer: 'Risposta' });
@@ -40,7 +40,7 @@ describe('backup JSON', () => {
     expect(after.assessments).toEqual(before.assessments);
     const att = after.attachments[0];
     expect([...new Uint8Array(await att.blob.arrayBuffer())]).toEqual([0, 1, 2, 250, 255]);
-    expect((await db.nodes.get(seedId('cardio.ecg')))!.description).toBe('Note personali');
+    expect((await db.nodes.get(seedId('A.farmacologia')))!.description).toBe('Note personali');
   });
 
   it('rifiuta file non validi o di versione futura', async () => {
@@ -128,10 +128,12 @@ describe('markdown', () => {
   it('esporta gerarchia, obiettivi, verifiche e fonti', async () => {
     await populate();
     const md = curriculumToMarkdown(await dumpDb());
-    expect(md).toContain('## Cardiologia');
-    expect(md).toContain('### ECG dalle basi');
-    expect(md).toContain('- Riconoscere i ritmi principali');
+    expect(md).toContain('## Terapia del dolore e cure palliative');
+    expect(md).toContain('Peso: 30%');
+    expect(md).toContain('#### Farmacologia degli analgesici');
+    expect(md).toContain('- [ ] Riconoscere i ritmi principali');
+    expect(md).toContain('## Attività formative');
     expect(md).toContain('**Propedeutica a:**');
-    expect(md).toContain('Atlante DermaTEOlogia');
+    expect(md).toContain('International Consensus Guidelines');
   });
 });

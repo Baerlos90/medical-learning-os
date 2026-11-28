@@ -1,6 +1,8 @@
-import { BookMarked, Moon, ShieldCheck, Sun, Waypoints } from 'lucide-react';
+import { BookMarked, Compass, Moon, ShieldCheck, Sun, Waypoints } from 'lucide-react';
 import { FeedbackProvider } from '../ui/feedback';
 import { CurriculumPage } from '../modules/curriculum/CurriculumPage';
+import { HomePage } from '../modules/percorso/HomePage';
+import { AreaPage } from '../modules/percorso/AreaPage';
 import { lazy, Suspense } from 'react';
 import { href, useRoute, type Route } from './route';
 import { useTheme } from './theme';
@@ -11,8 +13,9 @@ import { isDesktop } from '../core/desktop';
 const SourcesPage = lazy(() => import('../modules/sources/SourcesPage').then((m) => ({ default: m.SourcesPage })));
 const BackupPage = lazy(() => import('../modules/backup/BackupPage').then((m) => ({ default: m.BackupPage })));
 
-const NAV: { page: Route['page']; label: string; Icon: typeof Waypoints }[] = [
-  { page: 'curriculum', label: 'Curriculum', Icon: Waypoints },
+const NAV: { page: Route['page']; label: string; Icon: typeof Waypoints; also?: Route['page'][] }[] = [
+  { page: 'home', label: 'Percorso', Icon: Compass, also: ['area'] },
+  { page: 'curriculum', label: 'Struttura', Icon: Waypoints },
   { page: 'sources', label: 'Fonti', Icon: BookMarked },
   { page: 'backup', label: 'Backup', Icon: ShieldCheck },
 ];
@@ -33,8 +36,8 @@ export function App() {
               <small>Formazione MMG</small>
             </div>
           </div>
-          {NAV.map(({ page, label, Icon }) => (
-            <a key={page} href={href(page)} className={`nav-item ${route.page === page ? 'active' : ''}`}>
+          {NAV.map(({ page, label, Icon, also }) => (
+            <a key={page} href={href(page)} className={`nav-item ${route.page === page || also?.includes(route.page) ? 'active' : ''}`}>
               <Icon size={18} />
               {label}
             </a>
@@ -44,11 +47,13 @@ export function App() {
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
               {theme === 'dark' ? 'Tema chiaro' : 'Tema scuro'}
             </button>
-            <span className="faint">v0.2 · Milestone 1+ · {isDesktop() ? 'desktop' : 'offline'}</span>
+            <span className="faint">v0.3 · Percorso 2031 · {isDesktop() ? 'desktop' : 'offline'}</span>
           </div>
         </aside>
         <main className="main">
           <Banners route={route} />
+          {route.page === 'home' && <HomePage />}
+          {route.page === 'area' && <AreaPage id={route.id} />}
           {route.page === 'curriculum' && <CurriculumPage selectedId={route.id} />}
           <Suspense fallback={<div className="page faint">Caricamento…</div>}>
             {route.page === 'sources' && <SourcesPage selectedId={route.id} />}

@@ -28,11 +28,19 @@ export function ObjectivesSection({ node }: { node: SkillNode }) {
     <section className="card">
       <div className="card-head">
         <h3>Obiettivi di apprendimento</h3>
+        <span className="faint grow">spunta = raggiunto (autovalutazione)</span>
         <span className="faint">{items.length}</span>
       </div>
       {items.map((o, i) => (
         <div key={o.id} className="list-item">
-          <span className="faint" style={{ paddingTop: 8, width: 18 }}>{i + 1}.</span>
+          <input
+            type="checkbox"
+            checked={!!o.achievedAt}
+            onChange={(e) => act(() => repo.setObjectiveAchieved(o.id, e.target.checked))}
+            title="Raggiunto (autovalutazione)"
+            aria-label={`Raggiunto: ${o.text}`}
+            style={{ marginTop: 11, width: 18, height: 18, accentColor: 'var(--teal)' }}
+          />
           <div className="grow">
             <TextInput value={o.text} required ariaLabel="Obiettivo" onCommit={(v) => act(() => repo.updateObjective(o.id, v))} />
           </div>

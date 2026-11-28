@@ -5,7 +5,7 @@ import '@fontsource/cinzel/600.css';
 import './styles/global.css';
 import { App } from './app/App';
 import { db } from './core/db/schema';
-import { ensureSeeded } from './core/seed/seed';
+import { ensureSeeded, upgradeSeed } from './core/seed/seed';
 import { maybeDailySnapshot } from './core/backup/snapshots';
 import { requestPersistence } from './core/storage/persist';
 
@@ -20,6 +20,7 @@ async function boot() {
   try {
     await db.open();
     await ensureSeeded();
+    await upgradeSeed();
     await maybeDailySnapshot();
     void requestPersistence();
     root.render(

@@ -23,9 +23,16 @@ tests/            Vitest (core)
 - Dati in `%APPDATA%\MedicalLearningOS` o in `MedLearn-dati` accanto all'exe (modalità chiavetta). `MLOS_DATA_DIR` solo per i test.
 - Build: `npm run build:desktop` (Vite con `MLOS_DESKTOP=1`: niente service worker) · `npm run dist:win` (electron-builder, target portable x64, nessuna dipendenza runtime nell'asar).
 
-## Modello dati (schema Dexie v2)
+## Percorso 2031 (v0.3)
+- Home **Percorso**: 5 aree con peso (A dolore e cure palliative 30%, B POCUS 25%, C mesoterapia 15%, D IA 10%, E medicina generale 20%), barra = obiettivi segnati come raggiunti (autovalutazione), prossimo obiettivo, competenze in focus, attività formative.
+- Pagina **area** (`#/area/<id>`): competenze con obiettivi da spuntare, focus ☆, peso modificabile, catalogo per espandere l'area.
+- Seed v2 = `src/core/seed/curriculum.ts`: area A sulle 5 aree del Master eCampus, area C sul programma del corso EDI Academy, POCUS a 4 livelli (teoria, interpretazione, acquisizione, esecuzione). Obiettivi = bozze formative, nessun contenuto clinico.
+- Vecchio curriculum = `legacy-v1.ts`: serve alla migrazione (nodi v1 non modificati sostituiti, quelli toccati conservati) e come **catalogo** innestabile sotto B ed E.
+
+## Modello dati (schema Dexie v3)
 - `nodes` — albero competenze (`parentId`); livello derivato dalla profondità: 0 disciplina, 1 competenza, ≥2 sottocompetenza. Flag `timeCritical`, `status` (draft/reviewed/outdated), `tags`, `sourceIds`.
 - `edges` — `prerequisite` (source prerequisito di target, aciclico) e `crosslink`.
+- v3: `nodes.weight` (solo aree), `nodes.focus`, `objectives.achievedAt` (autovalutazione), tabella `activities` (master, corsi, congressi…).
 - `objectives`, `assessments` (verifiche: free_recall, flashcard, visual_quiz, procedure, case, ddx, transfer), `attachments` (Blob; `assessmentId` ⇒ immagine/materiale di una verifica).
 - `tombstones` — registro eliminazioni (`table:id`, `deletedAt`): il merge non resuscita dati cancellati e propaga le eliminazioni tra dispositivi.
 - `sources` — fonti con ente, anno, URL, pagina, versione, data verifica, stato epistemico.
@@ -41,8 +48,8 @@ tests/            Vitest (core)
 - Verifica/riparazione integrità dell'archivio dalla pagina Backup. Export Markdown del curriculum.
 
 ## Test
-- `npm test` — 37 test Vitest (repo, seed, backup, merge/tombstone, migrazione, auto-backup con cartella finta, UI, sanificazione Markdown).
-- `npm run e2e` — 7 scenari Playwright × desktop/mobile sulla build di produzione (persistenza, annulla, immagini, export→import, offline, Markdown).
+- `npm test` — 42 test Vitest (inclusi curriculum 2031, catalogo, migrazione del seed v1) (repo, seed, backup, merge/tombstone, migrazione, auto-backup con cartella finta, UI, sanificazione Markdown).
+- `npm run e2e` — 8 scenari Playwright (incluso percorso: focus e obiettivi) × desktop/mobile sulla build di produzione (persistenza, annulla, immagini, export→import, offline, Markdown).
 - `npm run e2e:desktop` — 3 scenari Electron (avvio/CSP/persistenza tra riavvii, link esterni, backup su cartella anche alla chiusura); `MLOS_EXE=<binario>` per testare l'app impacchettata.
 - `npm run e2e:webkit` — stessi scenari col motore di Safari (richiede `npx playwright install webkit`; non eseguito nell'ambiente di sviluppo).
 

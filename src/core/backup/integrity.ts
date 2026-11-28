@@ -71,6 +71,10 @@ export function checkIntegrity(d: DbDump): Issue[] {
     if (a.assessmentId && asmtNode.get(a.assessmentId) !== a.nodeId)
       issues.push({ table: 'attachments', id: a.id, problem: 'Collegato a una verifica inesistente' });
 
+  dupIds('activities', d.activities ?? [], issues);
+  for (const a of d.activities ?? [])
+    if (a.areaId && !nodeIds.has(a.areaId)) issues.push({ table: 'activities', id: a.id, problem: 'Area inesistente' });
+
   return issues;
 }
 
@@ -87,6 +91,7 @@ export function repairDump(input: DbDump): DbDump {
     attachments: lastById(input.attachments),
     meta: [...new Map(input.meta.map((m) => [m.key, m])).values()],
     tombstones: lastById(input.tombstones ?? []),
+    activities: lastById(input.activities ?? []),
   };
   const nodeIds = new Set(d.nodes.map((n) => n.id));
   const sourceIds = new Set(d.sources.map((s) => s.id));
@@ -124,5 +129,6 @@ export function repairDump(input: DbDump): DbDump {
   d.attachments = d.attachments
     .filter((r) => nodeIds.has(r.nodeId))
     .map((a) => (a.assessmentId && asmtNode.get(a.assessmentId) !== a.nodeId ? { ...a, assessmentId: null } : a));
+  d.activities = d.activities.map((a) => (a.areaId && !nodeIds.has(a.areaId) ? { ...a, areaId: null } : a));
   return d;
 }

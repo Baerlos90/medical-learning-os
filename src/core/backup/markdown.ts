@@ -1,4 +1,5 @@
 import type { DbDump, SkillNode } from '../db/types';
+import { ACTIVITY_KIND_LABEL, ACTIVITY_STATUS_LABEL } from '../db/types';
 import { ASSESSMENT_LABEL, EPISTEMIC_LABEL, STATUS_LABEL, levelLabel } from '../db/types';
 import { childrenMap } from '../db/tree';
 
@@ -18,13 +19,20 @@ export function curriculumToMarkdown(d: DbDump, exportedAt = new Date()): string
   const renderNode = (n: SkillNode, depth: number) => {
     out.push(`${'#'.repeat(Math.min(depth + 2, 6))} ${n.title}`, '');
     const flags = [`${levelLabel(depth)}`, `Stato: ${STATUS_LABEL[n.status]}`];
+    if (n.weight !== null && n.weight !== undefined) flags.push(`Peso: ${n.weight}%`);
+    if (n.focus) flags.push('★ In focus');
     if (n.timeCritical) flags.push('⏱ Tempo-critica');
     if (n.tags.length) flags.push(`Tag: ${n.tags.join(', ')}`);
     out.push(`_${flags.join(' · ')}_`, '');
     if (n.description.trim()) out.push(n.description.trim(), '');
 
     const objs = d.objectives.filter((o) => o.nodeId === n.id).sort((a, b) => a.order - b.order);
-    if (objs.length) out.push('**Obiettivi**', ...objs.map((o) => `- ${o.text}`), '');
+    if (objs.length)
+      out.push(
+        '**Obiettivi** (spuntati = segnati come raggiunti, autovalutazione)',
+        ...objs.map((o) => `- [${o.achievedAt ? 'x' : ' '}] ${o.text}`),
+        '',
+      );
 
     const req = d.edges.filter((e) => e.kind === 'prerequisite' && e.target === n.id).map((e) => title(e.source));
     const unl = d.edges.filter((e) => e.kind === 'prerequisite' && e.source === n.id).map((e) => title(e.target));
@@ -52,6 +60,20 @@ export function curriculumToMarkdown(d: DbDump, exportedAt = new Date()): string
     for (const c of kids.get(n.id) ?? []) renderNode(c, depth + 1);
   };
   for (const root of kids.get(null) ?? []) renderNode(root, 0);
+
+  if (d.activities.length) {
+    out.push('---', '', '## Attività formative', '');
+    for (const a of d.activities) {
+      const when = [a.startDate, a.endDate && a.endDate !== a.startDate ? a.endDate : null].filter(Boolean).join(' → ');
+      out.push(
+        `- **${a.title}** — ${ACTIVITY_KIND_LABEL[a.kind]}, ${ACTIVITY_STATUS_LABEL[a.status]}` +
+          (a.provider ? `, ${a.provider}` : '') +
+          (when ? `, ${when}` : '') +
+          (a.areaId ? ` · ${title(a.areaId)}` : ''),
+      );
+    }
+    out.push('');
+  }
 
   if (d.sources.length) {
     out.push('---', '', '## Fonti', '');

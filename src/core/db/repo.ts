@@ -1,6 +1,9 @@
 import { db } from './schema';
 import { descendantIds, wouldCreatePrereqCycle } from './tree';
 import type {
+  Activity,
+  ActivityKind,
+  ActivityStatus,
   Assessment,
   AssessmentType,
   Attachment,
@@ -36,11 +39,12 @@ async function mustGetNode(id: string): Promise<SkillNode> {
 
 // ───────────────────────── Eliminazioni: tombstone + pacchetto per "Annulla" ─────────────────────────
 
-type BundleTables = 'nodes' | 'edges' | 'objectives' | 'sources' | 'assessments' | 'attachments';
+type BundleTables = 'nodes' | 'edges' | 'objectives' | 'sources' | 'assessments' | 'attachments' | 'activities';
 
 /** Tutto ciò che un'eliminazione ha rimosso: permette l'Annulla senza toccare il resto dei dati. */
 export interface DeletedBundle extends Partial<Pick<DbDump, BundleTables>> {
   sourceLinks?: { nodeId: string; sourceId: string }[];
+  activityLinks?: { activityId: string; areaId: string }[];
 }
 
 const TOMB_TABLES = [db.tombstones];
@@ -56,13 +60,13 @@ async function untomb(table: RecordTable, ids: string[]) {
 
 export const bundleSize = (b: DeletedBundle) =>
   (b.nodes?.length ?? 0) + (b.edges?.length ?? 0) + (b.objectives?.length ?? 0) + (b.sources?.length ?? 0) +
-  (b.assessments?.length ?? 0) + (b.attachments?.length ?? 0);
+  (b.assessments?.length ?? 0) + (b.attachments?.length ?? 0) + (b.activities?.length ?? 0);
 
 /** Reinserisce un pacchetto eliminato, saltando ciò che non avrebbe più un riferimento valido. */
 export async function undoDelete(b: DeletedBundle): Promise<void> {
   await db.transaction(
     'rw',
-    [db.nodes, db.edges, db.objectives, db.sources, db.assessments, db.attachments, db.tombstones],
+    [db.nodes, db.edges, db.objectives, db.sources, db.assessments, db.attachments, db.activities, db.tombstones],
     async () => {
       const ts = nowIso();
       if (b.sources?.length) {
@@ -94,6 +98,11 @@ export async function undoDelete(b: DeletedBundle): Promise<void> {
       await put('assessments', b.assessments, (a) => nodeIds.has(a.nodeId));
       const asmt = new Set(await db.assessments.toCollection().primaryKeys());
       await put('attachments', b.attachments?.map((a) => ({ ...a, assessmentId: a.assessmentId && asmt.has(a.assessmentId) ? a.assessmentId : null })), (a) => nodeIds.has(a.nodeId));
+      await put('activities', b.activities?.map((a) => ({ ...a, areaId: a.areaId && nodeIds.has(a.areaId) ? a.areaId : null })), () => true);
+      for (const { activityId, areaId } of b.activityLinks ?? []) {
+        const a = await db.activities.get(activityId);
+        if (a && !a.areaId && nodeIds.has(areaId)) await db.activities.update(activityId, { areaId, updatedAt: ts });
+      }
       for (const { nodeId, sourceId } of b.sourceLinks ?? []) {
         const n = await db.nodes.get(nodeId);
         if (n && !n.sourceIds.includes(sourceId) && (await db.sources.get(sourceId)))
@@ -135,6 +144,8 @@ export async function createNode(input: NodeInput): Promise<SkillNode> {
       status: input.status ?? 'draft',
       order: await nextOrder(input.parentId),
       sourceIds: [],
+      weight: null,
+      focus: false,
       createdAt: ts,
       updatedAt: ts,
     };
@@ -151,6 +162,20 @@ export async function updateNode(id: string, patch: NodePatch): Promise<void> {
   if (patch.tags) clean.tags = cleanTags(patch.tags);
   const n = await db.nodes.update(id, clean);
   if (!n) throw new DataError('Nodo inesistente');
+}
+
+export async function setFocus(id: string, focus: boolean): Promise<void> {
+  const n = await db.nodes.update(id, { focus, updatedAt: nowIso() });
+  if (!n) throw new DataError('Nodo inesistente');
+}
+
+/** Peso di un'area (solo radici), 0–100, o null per toglierla dalle aree del percorso. */
+export async function setAreaWeight(id: string, weight: number | null): Promise<void> {
+  const node = await mustGetNode(id);
+  if (node.parentId) throw new DataError('Il peso si assegna solo alle aree principali');
+  if (weight !== null && (!Number.isFinite(weight) || weight < 0 || weight > 100))
+    throw new DataError('Il peso deve essere tra 0 e 100');
+  await db.nodes.update(id, { weight: weight === null ? null : Math.round(weight), updatedAt: nowIso() });
 }
 
 export async function moveNode(id: string, newParentId: string | null): Promise<void> {
@@ -211,10 +236,11 @@ export async function deleteNode(id: string): Promise<DeletedBundle> {
     await createSnapshot(`Prima di eliminare «${node.title}»`, 'operation');
   return db.transaction(
     'rw',
-    [db.nodes, db.edges, db.objectives, db.assessments, db.attachments, ...TOMB_TABLES],
+    [db.nodes, db.edges, db.objectives, db.assessments, db.attachments, db.activities, ...TOMB_TABLES],
     async () => {
       const all = await db.nodes.toArray();
       const ids = [id, ...descendantIds(id, all)];
+      const linked = await db.activities.where('areaId').anyOf(ids).toArray();
       const edgeMap = new Map<string, SkillEdge>();
       for (const e of [...(await db.edges.where('source').anyOf(ids).toArray()), ...(await db.edges.where('target').anyOf(ids).toArray())])
         edgeMap.set(e.id, e);
@@ -224,8 +250,10 @@ export async function deleteNode(id: string): Promise<DeletedBundle> {
         objectives: await db.objectives.where('nodeId').anyOf(ids).toArray(),
         assessments: await db.assessments.where('nodeId').anyOf(ids).toArray(),
         attachments: await db.attachments.where('nodeId').anyOf(ids).toArray(),
+        activityLinks: linked.map((a) => ({ activityId: a.id, areaId: a.areaId! })),
       };
       const at = nowIso();
+      for (const a of linked) await db.activities.update(a.id, { areaId: null, updatedAt: at });
       for (const t of ['edges', 'objectives', 'assessments', 'attachments', 'nodes'] as const) {
         const rowIds = bundle[t]!.map((r) => r.id);
         await db.table(t).bulkDelete(rowIds);
@@ -282,6 +310,7 @@ export async function addObjective(nodeId: string, text: string): Promise<Object
       nodeId,
       text: req(text, "L'obiettivo"),
       order: Math.max(-1, ...existing.map((e) => e.order)) + 1,
+      achievedAt: null,
       createdAt: ts,
       updatedAt: ts,
     };
@@ -292,6 +321,13 @@ export async function addObjective(nodeId: string, text: string): Promise<Object
 
 export async function updateObjective(id: string, text: string): Promise<void> {
   await db.objectives.update(id, { text: req(text, "L'obiettivo"), updatedAt: nowIso() });
+}
+
+/** Autovalutazione: segna (o toglie) un obiettivo come raggiunto. */
+export async function setObjectiveAchieved(id: string, achieved: boolean): Promise<void> {
+  const ts = nowIso();
+  const n = await db.objectives.update(id, { achievedAt: achieved ? ts : null, updatedAt: ts });
+  if (!n) throw new DataError('Obiettivo inesistente');
 }
 
 export async function removeObjective(id: string): Promise<DeletedBundle> {
@@ -453,4 +489,63 @@ export async function linkSource(nodeId: string, sourceId: string): Promise<void
 export async function unlinkSource(nodeId: string, sourceId: string): Promise<void> {
   const n = await mustGetNode(nodeId);
   await db.nodes.update(nodeId, { sourceIds: n.sourceIds.filter((s) => s !== sourceId), updatedAt: nowIso() });
+}
+
+// ───────────────────────── Attività formative ─────────────────────────
+
+export type ActivityInput = Partial<Omit<Activity, 'id' | 'createdAt' | 'updatedAt'>> & { title: string };
+
+const KINDS: ActivityKind[] = ['master', 'course', 'congress', 'workshop', 'book', 'other'];
+const STATUSES: ActivityStatus[] = ['planned', 'ongoing', 'done'];
+const isoDate = (d: string | null | undefined) => {
+  if (!d) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new DataError('Data non valida (formato AAAA-MM-GG)');
+  return d;
+};
+
+async function checkActivity(a: Partial<Activity>) {
+  if (a.kind && !KINDS.includes(a.kind)) throw new DataError('Tipo di attività non valido');
+  if (a.status && !STATUSES.includes(a.status)) throw new DataError('Stato non valido');
+  if (a.areaId) await mustGetNode(a.areaId);
+}
+
+export async function createActivity(input: ActivityInput): Promise<Activity> {
+  await checkActivity(input);
+  const ts = nowIso();
+  const a: Activity = {
+    id: newId(),
+    title: req(input.title),
+    kind: input.kind ?? 'course',
+    areaId: input.areaId ?? null,
+    provider: input.provider ?? '',
+    startDate: isoDate(input.startDate),
+    endDate: isoDate(input.endDate),
+    status: input.status ?? 'planned',
+    url: input.url ?? '',
+    notes: input.notes ?? '',
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  await db.activities.add(a);
+  return a;
+}
+
+export async function updateActivity(id: string, patch: Partial<Omit<Activity, 'id' | 'createdAt'>>): Promise<void> {
+  await checkActivity(patch);
+  const clean: Partial<Activity> = { ...patch, updatedAt: nowIso() };
+  if (patch.title !== undefined) clean.title = req(patch.title);
+  if (patch.startDate !== undefined) clean.startDate = isoDate(patch.startDate);
+  if (patch.endDate !== undefined) clean.endDate = isoDate(patch.endDate);
+  const n = await db.activities.update(id, clean);
+  if (!n) throw new DataError('Attività inesistente');
+}
+
+export async function deleteActivity(id: string): Promise<DeletedBundle> {
+  return db.transaction('rw', db.activities, db.tombstones, async () => {
+    const a = await db.activities.get(id);
+    if (!a) return {};
+    await db.activities.delete(id);
+    await tomb('activities', [id]);
+    return { activities: [a] };
+  });
 }

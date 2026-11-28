@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type {
+  Activity,
   Assessment,
   Attachment,
   LocalEntry,
@@ -22,6 +23,7 @@ export class LearningDB extends Dexie {
   assessments!: Table<Assessment, string>;
   attachments!: Table<Attachment, string>;
   tombstones!: Table<Tombstone, string>;
+  activities!: Table<Activity, string>;
   snapshots!: Table<Snapshot, string>;
   meta!: Table<MetaEntry, string>;
   local!: Table<LocalEntry, string>;
@@ -62,6 +64,19 @@ export class LearningDB extends Dexie {
           s.bytes ??= 0;
         });
       });
+
+    // v3: progressi (obiettivi raggiunti), focus, pesi delle aree, attività formative
+    this.version(3)
+      .stores({ activities: 'id, areaId, status' })
+      .upgrade(async (tx) => {
+        await tx.table('nodes').toCollection().modify((n: Partial<SkillNode>) => {
+          if (n.weight === undefined) n.weight = null;
+          if (n.focus === undefined) n.focus = false;
+        });
+        await tx.table('objectives').toCollection().modify((o: Partial<Objective>) => {
+          if (o.achievedAt === undefined) o.achievedAt = null;
+        });
+      });
   }
 }
 
@@ -77,5 +92,6 @@ export const DATA_TABLES = [
   'attachments',
   'meta',
   'tombstones',
+  'activities',
 ] as const;
 export type DataTable = (typeof DATA_TABLES)[number];

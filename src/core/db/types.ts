@@ -22,6 +22,10 @@ export interface SkillNode {
   status: ContentStatus;
   order: number;
   sourceIds: string[];
+  /** Solo per le aree (radici): peso percentuale delle nuove attività formative. */
+  weight: number | null;
+  /** Competenza su cui sto lavorando adesso. */
+  focus: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -42,9 +46,45 @@ export interface Objective {
   nodeId: string;
   text: string;
   order: number;
+  /** Autovalutazione: data in cui ho segnato l'obiettivo come raggiunto. Non è una certificazione. */
+  achievedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+export type ActivityKind = 'master' | 'course' | 'congress' | 'workshop' | 'book' | 'other';
+export type ActivityStatus = 'planned' | 'ongoing' | 'done';
+
+/** Attività formativa esterna (master, corso, congresso…): è partecipazione, non prova di competenza. */
+export interface Activity {
+  id: string;
+  title: string;
+  kind: ActivityKind;
+  areaId: string | null;
+  provider: string;
+  startDate: string | null;
+  endDate: string | null;
+  status: ActivityStatus;
+  url: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = {
+  master: 'Master',
+  course: 'Corso',
+  congress: 'Congresso',
+  workshop: 'Workshop',
+  book: 'Libro / manuale',
+  other: 'Altro',
+};
+
+export const ACTIVITY_STATUS_LABEL: Record<ActivityStatus, string> = {
+  planned: 'Pianificata',
+  ongoing: 'In corso',
+  done: 'Completata',
+};
 
 export interface Source {
   id: string;
@@ -92,7 +132,7 @@ export interface MetaEntry {
 }
 
 /** Tabelle di dati che possono ricevere un tombstone. */
-export type RecordTable = 'nodes' | 'edges' | 'objectives' | 'sources' | 'assessments' | 'attachments';
+export type RecordTable = 'nodes' | 'edges' | 'objectives' | 'sources' | 'assessments' | 'attachments' | 'activities';
 
 /** Registro delle eliminazioni: impedisce che un merge con un backup vecchio resusciti dati cancellati. */
 export interface Tombstone {
@@ -118,6 +158,7 @@ export interface DbDump {
   attachments: Attachment[];
   meta: MetaEntry[];
   tombstones: Tombstone[];
+  activities: Activity[];
 }
 
 export type SnapshotKind = 'daily' | 'operation' | 'manual';

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 
 /** Routing via hash (#/curriculum/<id>): funziona offline e su qualsiasi hosting statico. */
-export type Route = { page: 'curriculum' | 'sources' | 'backup'; id: string | null };
+export type Route = { page: 'home' | 'area' | 'curriculum' | 'sources' | 'backup'; id: string | null };
 
-const PAGES = ['curriculum', 'sources', 'backup'] as const;
+const PAGES = ['home', 'area', 'curriculum', 'sources', 'backup'] as const;
 
 export function parseHash(hash: string): Route {
   const [, page, id] = hash.replace(/^#/, '').split('/');
-  const p = (PAGES as readonly string[]).includes(page) ? (page as Route['page']) : 'curriculum';
+  const p = (PAGES as readonly string[]).includes(page) ? (page as Route['page']) : 'home';
   return { page: p, id: id ? decodeURIComponent(id) : null };
 }
 

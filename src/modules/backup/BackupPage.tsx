@@ -412,16 +412,16 @@ export function BackupPage({ theme, toggleTheme }: { theme: Theme; toggleTheme: 
           <section className="card">
             <div className="card-head">
               <Sprout size={16} color="var(--ink-3)" />
-              <h3 className="grow">Curriculum iniziale</h3>
+              <h3 className="grow">Percorso 2031</h3>
             </div>
             <p className="faint" style={{ marginTop: 0 }}>
-              Reinserisce discipline e competenze del curriculum iniziale che hai eliminato. Non modifica nulla di esistente.
+              Reinserisce aree, competenze, obiettivi e attività del percorso 2031 che hai eliminato. Non modifica nulla di esistente.
             </p>
             <button
               className="btn"
               onClick={async () => {
                 const r = await act(() => addMissingSeed());
-                if (r) toast(r.nodes + r.edges + r.sources ? `Aggiunti ${r.nodes} nodi, ${r.edges} collegamenti, ${r.sources} fonti` : 'Nulla da aggiungere: curriculum iniziale già completo', 'ok');
+                if (r) toast(r.nodes + r.edges + r.sources ? `Aggiunti ${r.nodes} nodi, ${r.edges} collegamenti, ${r.sources} fonti` : 'Nulla da aggiungere: il percorso 2031 è già completo', 'ok');
               }}
             >
               <Sprout size={16} /> Aggiungi elementi mancanti

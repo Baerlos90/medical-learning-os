@@ -18,9 +18,9 @@ export function CurriculumPage({ selectedId }: { selectedId: string | null }) {
   return (
     <div className="page">
       <div className="page-head">
-        <h1>Curriculum</h1>
+        <h1>Struttura</h1>
         <span className="grow" />
-        <span className="faint">Struttura, obiettivi, verifiche e fonti — salvataggio automatico</span>
+        <span className="faint">Editor completo: struttura, obiettivi, verifiche, fonti e allegati</span>
       </div>
       <div className={`split ${selected ? 'has-sel' : ''}`}>
         <NodeTree cur={cur} selectedId={selectedId} onAddRoot={addRoot} />

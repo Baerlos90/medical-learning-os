@@ -8,8 +8,8 @@ import { checkIntegrity, repairDump, type Issue } from './integrity';
 import { createSnapshot } from './snapshots';
 
 export const BACKUP_FORMAT = 'medical-learning-os';
-export const BACKUP_SCHEMA_VERSION = 2;
-export const APP_VERSION = '0.2.0';
+export const BACKUP_SCHEMA_VERSION = 3;
+export const APP_VERSION = '0.3.0';
 
 // ───────────── Schemi Zod (tolleranti: default per campi mancanti, chiavi ignote scartate) ─────────────
 
@@ -26,6 +26,8 @@ const NodeZ = z.object({
   status,
   order: z.number().default(0),
   sourceIds: z.array(z.string()).default([]),
+  weight: z.number().min(0).max(100).nullable().default(null),
+  focus: z.boolean().default(false),
   createdAt: ts,
   updatedAt: ts,
 });
@@ -43,6 +45,7 @@ const ObjectiveZ = z.object({
   nodeId: z.string().min(1),
   text: z.string().trim().min(1),
   order: z.number().default(0),
+  achievedAt: z.string().nullable().default(null),
   createdAt: ts,
   updatedAt: ts,
 });
@@ -82,7 +85,21 @@ const AttachmentFileZ = z.object({
   updatedAt: ts,
 });
 const MetaZ = z.object({ key: z.string().min(1), value: z.unknown() });
-const RECORD_TABLES = ['nodes', 'edges', 'objectives', 'sources', 'assessments', 'attachments'] as const;
+const RECORD_TABLES = ['nodes', 'edges', 'objectives', 'sources', 'assessments', 'attachments', 'activities'] as const;
+const ActivityZ = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1),
+  kind: z.enum(['master', 'course', 'congress', 'workshop', 'book', 'other']).default('other'),
+  areaId: z.string().nullable().default(null),
+  provider: z.string().default(''),
+  startDate: z.string().nullable().default(null),
+  endDate: z.string().nullable().default(null),
+  status: z.enum(['planned', 'ongoing', 'done']).default('planned'),
+  url: z.string().default(''),
+  notes: z.string().default(''),
+  createdAt: ts,
+  updatedAt: ts,
+});
 const TombstoneZ = z.object({
   id: z.string().min(1),
   table: z.enum(RECORD_TABLES),
@@ -105,6 +122,7 @@ const BackupZ = z.object({
     attachments: z.array(AttachmentFileZ).default([]),
     meta: z.array(MetaZ).default([]),
     tombstones: z.array(TombstoneZ).default([]),
+    activities: z.array(ActivityZ).default([]),
   }),
 });
 
@@ -250,6 +268,7 @@ export function mergeDumps(local: DbDump, incoming: DbDump): DbDump {
     sources: alive('sources', mergeRows(local.sources, incoming.sources)),
     assessments: alive('assessments', mergeRows(local.assessments, incoming.assessments)),
     attachments: alive('attachments', mergeRows(local.attachments, incoming.attachments)),
+    activities: alive('activities', mergeRows(local.activities, incoming.activities)),
     meta: [...local.meta, ...incoming.meta.filter((m) => !new Set(local.meta.map((x) => x.key)).has(m.key))],
     tombstones: [],
   };

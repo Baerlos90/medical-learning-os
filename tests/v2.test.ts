@@ -15,49 +15,49 @@ describe('eliminazioni e merge', () => {
   it('un backup vecchio importato in unione NON resuscita dati eliminati', async () => {
     await ensureSeeded();
     const { text } = await exportBackup();
-    await repo.deleteNode(seedId('cardio'));
-    expect(await db.nodes.get(seedId('cardio.ecg'))).toBeUndefined();
+    await repo.deleteNode(seedId('B'));
+    expect(await db.nodes.get(seedId('B.fast'))).toBeUndefined();
     await applyImport(await parseBackup(text), 'merge');
-    expect(await db.nodes.get(seedId('cardio'))).toBeUndefined();
-    expect(await db.nodes.get(seedId('cardio.ecg'))).toBeUndefined();
-    expect(await db.nodes.get(seedId('pocus'))).toBeTruthy();
+    expect(await db.nodes.get(seedId('B'))).toBeUndefined();
+    expect(await db.nodes.get(seedId('B.fast'))).toBeUndefined();
+    expect(await db.nodes.get(seedId('A'))).toBeTruthy();
   });
 
   it("un'eliminazione arrivata da un altro dispositivo si propaga col merge", async () => {
     await ensureSeeded();
     const local = await dumpDb();
-    await repo.deleteNode(seedId('derma'));
+    await repo.deleteNode(seedId('C'));
     const { text } = await exportBackup(); // "altro dispositivo" con eliminazione
     await replaceAll(local); // torno allo stato precedente
-    expect(await db.nodes.get(seedId('derma'))).toBeTruthy();
+    expect(await db.nodes.get(seedId('C'))).toBeTruthy();
     await applyImport(await parseBackup(text), 'merge');
-    expect(await db.nodes.get(seedId('derma'))).toBeUndefined();
-    expect(await db.nodes.get(seedId('derma.dermoscopia'))).toBeUndefined();
+    expect(await db.nodes.get(seedId('C'))).toBeUndefined();
+    expect(await db.nodes.get(seedId('C.tecniche'))).toBeUndefined();
   });
 
   it('un record modificato DOPO un\'eliminazione remota sopravvive', async () => {
     await ensureSeeded();
     const local = await dumpDb();
-    await repo.deleteNode(seedId('geriatria'));
+    await repo.deleteNode(seedId('E.geriatria'));
     const { text } = await exportBackup();
     await replaceAll(local);
     await new Promise((r) => setTimeout(r, 5));
-    await repo.updateNode(seedId('geriatria'), { description: 'modificata dopo' });
+    await repo.updateNode(seedId('E.geriatria'), { description: 'modificata dopo' });
     await applyImport(await parseBackup(text), 'merge');
-    expect((await db.nodes.get(seedId('geriatria')))?.description).toBe('modificata dopo');
-    expect(await db.tombstones.get(`nodes:${seedId('geriatria')}`)).toBeUndefined();
+    expect((await db.nodes.get(seedId('E.geriatria')))?.description).toBe('modificata dopo');
+    expect(await db.tombstones.get(`nodes:${seedId('E.geriatria')}`)).toBeUndefined();
   });
 });
 
 describe('annulla eliminazione', () => {
   it('ripristina sottoalbero, contenuti, collegamenti e rimuove i tombstone', async () => {
     await ensureSeeded();
-    const id = seedId('cardio.ecg');
+    const id = seedId('B.fast');
     await repo.addObjective(id, 'obiettivo');
     const a = await repo.addAssessment(id, { type: 'visual_quiz', prompt: 'Che ritmo è?' });
     await repo.addAttachment(id, new Blob(['img'], { type: 'image/png' }), 'ecg.png', a.id);
     const before = await dumpDb();
-    const bundle = await repo.deleteNode(seedId('cardio'));
+    const bundle = await repo.deleteNode(seedId('B'));
     await repo.undoDelete(bundle);
     const after = await dumpDb();
     expect(after.nodes.length).toBe(before.nodes.length);
@@ -69,10 +69,10 @@ describe('annulla eliminazione', () => {
   it('fonte: annulla ricollega ai nodi', async () => {
     await ensureSeeded();
     const s = await repo.createSource({ title: 'LG' });
-    await repo.linkSource(seedId('nefro.ckd'), s.id);
+    await repo.linkSource(seedId('E.cronicita'), s.id);
     const b = await repo.deleteSource(s.id);
     await repo.undoDelete(b);
-    expect((await db.nodes.get(seedId('nefro.ckd')))!.sourceIds).toContain(s.id);
+    expect((await db.nodes.get(seedId('E.cronicita')))!.sourceIds).toContain(s.id);
   });
 });
 
@@ -130,7 +130,9 @@ describe('migrazione v1 → v2', () => {
 
     const v2 = new LearningDB();
     await v2.open();
-    expect(v2.verno).toBe(2);
+    expect(v2.verno).toBe(3);
+    expect((await v2.nodes.get('n1'))!.focus).toBe(false);
+    expect((await v2.nodes.get('n1'))!.weight).toBeNull();
     expect((await v2.nodes.get('n1'))!.title).toBe('Vecchio');
     expect((await v2.attachments.get('f1'))!.assessmentId).toBeNull();
     expect((await v2.local.get('lastExportAt'))!.value).toBe('2026-01-01T00:00:00.000Z');
