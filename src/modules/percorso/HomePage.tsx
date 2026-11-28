@@ -5,6 +5,7 @@ import { ActivityList, FocusStar, ObjectiveCheck, ProgressBar } from './parts';
 import { areaLetter } from './usePercorso';
 import { go, href } from '../../app/route';
 import { loadPref, savePref } from '../../app/theme';
+import { APP_VERSION } from '../../core/backup/backup';
 
 export function HomePage() {
   const p = usePercorso();
@@ -19,6 +20,7 @@ export function HomePage() {
       <div className="hero">
         <h1>Il tuo percorso 2026–2031</h1>
         <span className="grow" />
+        <span className="faint">versione {APP_VERSION}</span>
       </div>
       <p className="lede">
         Cinque aree, con il peso che hai dato a ciascuna. Le barre contano gli obiettivi che hai segnato come raggiunti: è un'autovalutazione,

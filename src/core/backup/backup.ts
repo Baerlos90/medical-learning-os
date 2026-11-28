@@ -9,7 +9,7 @@ import { createSnapshot } from './snapshots';
 
 export const BACKUP_FORMAT = 'medical-learning-os';
 export const BACKUP_SCHEMA_VERSION = 3;
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.3.1';
 
 // ───────────── Schemi Zod (tolleranti: default per campi mancanti, chiavi ignote scartate) ─────────────
 

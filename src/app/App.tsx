@@ -8,6 +8,7 @@ import { href, useRoute, type Route } from './route';
 import { useTheme } from './theme';
 import { Banners, useAutoBackupRunner } from './banners';
 import { isDesktop } from '../core/desktop';
+import { APP_VERSION } from '../core/backup/backup';
 
 // Pagine secondarie caricate a richiesta (tutte comunque in cache offline)
 const SourcesPage = lazy(() => import('../modules/sources/SourcesPage').then((m) => ({ default: m.SourcesPage })));
@@ -47,7 +48,7 @@ export function App() {
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
               {theme === 'dark' ? 'Tema chiaro' : 'Tema scuro'}
             </button>
-            <span className="faint">v0.3 · Percorso 2031 · {isDesktop() ? 'desktop' : 'offline'}</span>
+            <span className="faint">v{APP_VERSION} · {isDesktop() ? 'desktop' : 'offline'}</span>
           </div>
         </aside>
         <main className="main">
