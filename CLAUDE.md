@@ -10,6 +10,8 @@ Leggi PROJECT.md per architettura e stato milestone. Non rileggere file non nece
 - Solo casi sintetici/anonimizzati: nessun campo per dati identificativi del paziente.
 - Non simulare funzionalità mancanti: niente pulsanti finti o dati fittizi in UI.
 - Il core non dipende da LLM (eventuali integrazioni: import/export strutturato, API opzionale).
+- Privacy: repository GitHub privato; nessuna pubblicazione pubblica dell'app (niente GitHub Pages, Netlify o simili).
+- Materiali del master (domande, risposte, dispense) e dati di studio dell'utente: mai nel codice, nei seed, nei test o nei commit. Entrano solo tramite import locale sul dispositivo.
 
 ## Dati
 - Tutte le scritture passano da `src/core/db/repo.ts` (transazioni Dexie, validazione, integrità referenziale).

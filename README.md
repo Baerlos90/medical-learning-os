@@ -15,9 +15,7 @@ PWA local-first di formazione continua per MMG. Dettagli tecnici in `PROJECT.md`
 - Ricompilare: `npm run dist:win` (output in `release/`). Test della versione desktop: `npm run e2e:desktop`.
 
 ## Installazione come app web (Windows, iPhone, tablet)
-Serve un hosting HTTPS statico per la cartella `dist/`:
-- Netlify Drop: trascina la cartella `dist/` (o il contenuto dello zip "app-dist") su app.netlify.com/drop.
-- GitHub Pages: carica il progetto in un repository, Settings → Pages → Source "GitHub Actions"; il workflow incluso esegue i test e pubblica a ogni push su `main`.
+Il progetto è privato: niente hosting pubblici (GitHub Pages, Netlify…). Serve un hosting HTTPS privato per la cartella `dist/`, visibile solo ai propri dispositivi (es. Tailscale Serve dal PC).
 - Windows (Chrome/Edge): icona "Installa" nella barra degli indirizzi.
 - iPhone/iPad (Safari): Condividi → "Aggiungi alla schermata Home".
 

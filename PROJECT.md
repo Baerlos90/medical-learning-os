@@ -23,6 +23,12 @@ tests/            Vitest (core)
 - Dati in `%APPDATA%\MedicalLearningOS` o in `MedLearn-dati` accanto all'exe (modalità chiavetta). `MLOS_DATA_DIR` solo per i test.
 - Build: `npm run build:desktop` (Vite con `MLOS_DESKTOP=1`: niente service worker) · `npm run dist:win` (electron-builder, target portable x64, nessuna dipendenza runtime nell'asar).
 
+## Privacy e distribuzione (dic 2026)
+- Repository privato, GitHub Pages disattivato: l'app non è pubblicata su internet. `.github/workflows/test.yml` esegue solo typecheck e test.
+- PC: exe portatile. iPhone: solo hosting HTTPS privato della cartella `dist/` (es. Tailscale Serve dal PC), da configurare.
+- Materiali del master e dati di studio restano nel dispositivo (IndexedDB) e nei backup dell'utente, mai nel repository.
+- Il seed contiene il piano formativo personale (master, corso): il repository deve restare privato.
+
 ## Percorso 2031 (v0.3)
 - Home **Percorso**: 5 aree con peso (A dolore e cure palliative 30%, B POCUS 25%, C mesoterapia 15%, D IA 10%, E medicina generale 20%), barra = obiettivi segnati come raggiunti (autovalutazione), prossimo obiettivo, competenze in focus, attività formative.
 - Pagina **area** (`#/area/<id>`): competenze con obiettivi da spuntare, focus ☆, peso modificabile, catalogo per espandere l'area.
